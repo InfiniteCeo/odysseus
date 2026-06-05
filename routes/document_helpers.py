@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from core.database import Document, DocumentVersion
 from core.database import Session as DbSession
 from src.upload_handler import UploadHandler
+from core.shared_utils import isoformat_or_none, isoformat_z
 
 logger = logging.getLogger(__name__)
 
@@ -47,8 +48,8 @@ def _doc_to_dict(doc: Document) -> Dict[str, Any]:
         "version_count": doc.version_count,
         "is_active": doc.is_active,
         "archived": bool(getattr(doc, "archived", False)),
-        "created_at": (doc.created_at.isoformat() + "Z") if doc.created_at else None,
-        "updated_at": (doc.updated_at.isoformat() + "Z") if doc.updated_at else None,
+        "created_at": isoformat_z(doc.created_at),
+        "updated_at": isoformat_z(doc.updated_at),
         # Source-email provenance (set when doc was created from an email
         # attachment) — drives the "Send signed reply" menu item.
         "source_email_uid":        getattr(doc, "source_email_uid", None),
@@ -65,7 +66,7 @@ def _version_to_dict(v: DocumentVersion) -> Dict[str, Any]:
         "content": v.content,
         "summary": v.summary,
         "source": v.source,
-        "created_at": v.created_at.isoformat() if v.created_at else None,
+        "created_at": isoformat_or_none(v.created_at),
     }
 
 

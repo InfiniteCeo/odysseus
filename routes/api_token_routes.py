@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Form
 from core.database import get_db_session, ApiToken
 from core.middleware import require_admin
 from src.auth_helpers import get_current_user
+from core.shared_utils import isoformat_or_none
 
 MAX_NAME_LEN = 100
 DEFAULT_SCOPES = "chat"
@@ -85,8 +86,8 @@ def setup_api_token_routes() -> APIRouter:
                     "token_prefix": t.token_prefix,
                     "scopes": [s.strip() for s in (getattr(t, "scopes", "") or DEFAULT_SCOPES).split(",") if s.strip()],
                     "is_active": t.is_active,
-                    "last_used_at": t.last_used_at.isoformat() if t.last_used_at else None,
-                    "created_at": t.created_at.isoformat() if t.created_at else None,
+                    "last_used_at": isoformat_or_none(t.last_used_at),
+                    "created_at": isoformat_or_none(t.created_at),
                 }
                 for t in tokens
             ]

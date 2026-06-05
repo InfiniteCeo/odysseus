@@ -11,6 +11,7 @@ from typing import Dict, Any, Optional
 from pydantic import BaseModel
 
 from core.database import GalleryImage
+from core.shared_utils import isoformat_or_none
 
 logger = logging.getLogger(__name__)
 
@@ -109,14 +110,14 @@ def _image_to_dict(img: GalleryImage, session_name: str = None) -> Dict[str, Any
         "album_id": img.album_id,
         "is_active": img.is_active,
         "favorite": img.favorite or False,
-        "taken_at": img.taken_at.isoformat() if img.taken_at else None,
+        "taken_at": isoformat_or_none(img.taken_at),
         "camera": f"{img.camera_make or ''} {img.camera_model or ''}".strip() or None,
         "gps": {"lat": img.gps_lat, "lng": img.gps_lng} if img.gps_lat else None,
         "width": img.width,
         "height": img.height,
         "file_size": img.file_size,
-        "created_at": img.created_at.isoformat() if img.created_at else None,
-        "updated_at": img.updated_at.isoformat() if img.updated_at else None,
+        "created_at": isoformat_or_none(img.created_at),
+        "updated_at": isoformat_or_none(img.updated_at),
     }
 
 

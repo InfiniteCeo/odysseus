@@ -19,6 +19,7 @@ from typing import List, Dict, Optional
 
 from src.auth_helpers import require_user
 from core.middleware import require_admin
+from core.shared_utils import load_json_file, save_json_file
 
 logger = logging.getLogger(__name__)
 
@@ -28,14 +29,11 @@ LOCAL_CONTACTS_FILE = DATA_DIR / "contacts.json"
 
 
 def _load_settings():
-    if SETTINGS_FILE.exists():
-        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-    return {}
+    return load_json_file(SETTINGS_FILE, default={}) or {}
 
 
 def _save_settings(settings):
-    from core.atomic_io import atomic_write_json
-    atomic_write_json(str(SETTINGS_FILE), settings, indent=2)
+    save_json_file(SETTINGS_FILE, settings)
 
 
 def _get_carddav_config():
