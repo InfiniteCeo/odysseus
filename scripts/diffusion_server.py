@@ -52,7 +52,15 @@ async def lifespan(application):
 
 
 app = FastAPI(title="Diffusion Server", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+_diffusion_origins = os.environ.get(
+    "DIFFUSION_ALLOWED_ORIGINS", "http://localhost:7000,http://127.0.0.1:7000"
+).split(",")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in _diffusion_origins if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
+)
 
 
 class ImageRequest(BaseModel):
