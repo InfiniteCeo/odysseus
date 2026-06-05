@@ -376,8 +376,8 @@ def _resolve_ddg_redirect(raw: str) -> str:
             qs = parse_qs(parsed.query)
             if "uddg" in qs:
                 return qs["uddg"][0]
-    except Exception:
-        pass
+    except (ValueError, AttributeError) as e:
+        logger.debug("Failed to resolve DDG redirect URL %s: %s", raw, e)
     return resolved
 
 

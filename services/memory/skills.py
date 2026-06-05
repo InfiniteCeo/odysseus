@@ -271,8 +271,8 @@ class SkillsManager:
                             "last_used": row.get("last_used"),
                             "_legacy": True,
                         })
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError) as e:
+                logger.warning("Failed to load legacy skills from %s: %s", self.legacy_file, e)
         return out
 
     def load(self, owner: Optional[str] = None) -> List[Dict]:
@@ -345,8 +345,8 @@ class SkillsManager:
                         # knows it already exists.
                         try:
                             self.record_use(s["name"], owner=s.get("owner"))
-                        except Exception:
-                            pass
+                        except Exception as e:
+                            logger.debug("Failed to record use for deduped skill %s: %s", s["name"], e)
                         return {**s, "_deduped": True, "_duplicate_of": s.get("name")}
 
         # Avoid clobbering an existing skill with the same name
@@ -503,7 +503,8 @@ class SkillsManager:
             try:
                 with open(path, encoding="utf-8") as f:
                     return f.read()
-            except Exception:
+            except OSError as e:
+                logger.warning("Failed to read skill markdown %s: %s", path, e)
                 return None
         return None
 
@@ -525,7 +526,8 @@ class SkillsManager:
             try:
                 with open(target, encoding="utf-8") as f:
                     return f.read()
-            except Exception:
+            except OSError as e:
+                logger.warning("Failed to read skill reference %s: %s", target, e)
                 return None
         return None
 

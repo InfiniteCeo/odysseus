@@ -468,14 +468,14 @@ async def _run_skill_test_job(key, name, md, task, url, model, headers, owner, s
         v = (job["verdict"] or {}).get("verdict") or "unknown"
         try:
             skills_manager.set_audit(name, v, by_teacher=False, worker_model=model, owner=owner)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to record audit for skill %s: %s", name, e)
         conf = {"pass": 0.95, "needs_work": 0.6, "fail": 0.4}.get(v)
         if conf is not None:
             try:
                 skills_manager.update_skill(name, {"confidence": conf}, owner=owner)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Failed to update confidence for skill %s: %s", name, e)
     job["status"] = "done"
 
 
@@ -488,12 +488,14 @@ def _audit_auto_publish_policy(owner) -> tuple[bool, float]:
     try:
         from routes.prefs_routes import _load_for_user
         prefs = _load_for_user(owner) or {}
-    except Exception:
+    except Exception as e:
+        logger.debug("Could not load user prefs for audit policy: %s", e)
         prefs = {}
     try:
         from src.settings import get_setting
         default_min = get_setting("skill_autosave_min_confidence", 0.85)
-    except Exception:
+    except Exception as e:
+        logger.debug("Could not load skill_autosave_min_confidence setting: %s", e)
         default_min = 0.85
     enabled = bool(prefs.get("auto_approve_skills", True))
     try:
@@ -569,8 +571,8 @@ def _skill_duplicate_blocker(skills_manager, name: str, owner) -> Optional[str]:
                 f"Lower-priority duplicate of {keeper_name}",
                 owner=owner,
             )
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to mark skill %s as duplicate of %s: %s", cur_name, keeper_name, e)
         return keeper_name
     return None
 
@@ -635,8 +637,8 @@ def _audit_finalize_status(skills_manager, name: str, owner, verdict: str,
         necessary = False
         try:
             skills_manager.set_necessity(name, False, [], generic_reason, owner=owner)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to set necessity for skill %s: %s", name, e)
     duplicate_of = _skill_duplicate_blocker(skills_manager, name, owner) if verdict == "pass" else None
     if duplicate_of:
         necessary = False
@@ -644,8 +646,8 @@ def _audit_finalize_status(skills_manager, name: str, owner, verdict: str,
     status = "published" if (auto_publish and necessary and verdict == "pass" and c >= min_conf) else "draft"
     try:
         skills_manager.update_skill(name, {"status": status}, owner=owner)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Failed to update status for skill %s to %s: %s", name, status, e)
     return status
 
 
@@ -768,8 +770,8 @@ async def _audit_one_skill(skills_manager, skill, url, model, headers,
     def _set_conf(c):
         try:
             skills_manager.update_skill(name, {"confidence": c}, owner=owner)
-        except Exception:
-            pass
+        except Exception as e:
+            log(f"{name}: failed to update confidence to {c}: {e}")
 
     md = skills_manager.read_skill_md(name, owner=owner)
     if not md:
@@ -811,8 +813,8 @@ async def _audit_one_skill(skills_manager, skill, url, model, headers,
                 skills_manager.set_necessity(name, False, [duplicate_of], reason, owner=owner)
             else:
                 skills_manager.set_necessity(name, False, [], reason, owner=owner)
-        except Exception:
-            pass
+        except Exception as e:
+            log(f"{name}: failed to persist draft/skip state: {e}")
         log(f"{name}: draft — skipped functional test ({reason[:100]})")
         return {"skill": name, "result": "skipped", "reason": reason, "confidence": 0.35, "status": "draft"}
 
@@ -910,8 +912,8 @@ async def _audit_one_skill(skills_manager, skill, url, model, headers,
     # Still failing → demote to draft + low confidence + flag (do NOT delete).
     try:
         skills_manager.update_skill(name, {"status": "draft", "confidence": 0.35}, owner=owner)
-    except Exception:
-        pass
+    except Exception as e:
+        log(f"{name}: failed to demote to draft: {e}")
     skills_manager.set_audit(
         name, v or "fail", by_teacher=teacher_ran,
         worker_model=model,
@@ -972,8 +974,8 @@ async def _run_audit_all_job(key, skills_manager, names, url, model, headers, te
                         "audited_at": refreshed.get("audited_at"),
                         "necessity": refreshed.get("necessity"),
                     }
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug("Failed to refresh skill state for %s: %s", nm, e)
             job["results"].append(res)
             job["done"] = len(job["results"])
     except _asyncio.CancelledError:
@@ -1004,8 +1006,8 @@ def _resolve_audit_models(owner=None):
         if _avail and model not in _avail:
             _base = _os.path.basename((model or "").rstrip("/"))
             model = next((a for a in _avail if _os.path.basename(a.rstrip("/")) == _base), None) or _avail[0]
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Could not resolve available model IDs for audit: %s", e)
 
     teacher = None
     try:

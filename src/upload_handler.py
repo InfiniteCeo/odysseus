@@ -105,9 +105,12 @@ class UploadHandler:
         try:
             import magic
             self.file_detector = magic.Magic(mime=True)
-        except Exception:
+        except ImportError:
             self.file_detector = None
             logger.warning("python-magic not available, falling back to basic detection")
+        except Exception as e:
+            self.file_detector = None
+            logger.warning("Failed to initialize python-magic: %s", e)
     
     def inside_base_dir(self, path: str) -> bool:
         """Check if path is inside base directory"""
@@ -115,7 +118,8 @@ class UploadHandler:
         p = os.path.realpath(path)
         try:
             return os.path.commonpath([base, p]) == base
-        except Exception:
+        except ValueError as e:
+            logger.warning("Path containment check failed for %s: %s", path, e)
             return False
     
     def get_upload_dir(self):
@@ -289,7 +293,8 @@ class UploadHandler:
         p = os.path.realpath(path)
         try:
             return os.path.commonpath([base, p]) == base
-        except Exception:
+        except ValueError as e:
+            logger.warning("Upload dir containment check failed for %s: %s", path, e)
             return False
 
     def _atomic_write_json(self, path: str, data: dict) -> None:

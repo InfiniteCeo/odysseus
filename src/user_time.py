@@ -6,6 +6,7 @@ can then resolve relative dates against the user's clock instead of the server.
 
 from __future__ import annotations
 
+import logging
 import re
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
@@ -74,8 +75,8 @@ def user_timezone() -> timezone:
             try:
                 from zoneinfo import ZoneInfo
                 return ZoneInfo(name)
-            except Exception:
-                pass
+            except (ImportError, KeyError) as e:
+                logging.getLogger(__name__).debug("Failed to load timezone %s: %s", name, e)
         return datetime.now().astimezone().tzinfo or timezone.utc
     return timezone(timedelta(minutes=offset))
 

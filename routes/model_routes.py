@@ -592,8 +592,8 @@ def _classify_endpoint(base_url: str, endpoint_kind: str = "auto") -> str:
             return "local"
         if _TAILSCALE_RE.match(host):
             return "local"
-    except Exception:
-        pass
+    except (ValueError, AttributeError) as e:
+        logger.debug("Failed to classify endpoint URL %s: %s", base_url, e)
     return "api"
 
 
@@ -607,7 +607,7 @@ def _effective_endpoint_kind(ep: Any, base_url: str) -> str:
             path = (urlparse(base_url).path or "").rstrip("/")
             if path.endswith("/v1") or "/openai" in path:
                 return "proxy"
-        except Exception:
+        except (ValueError, AttributeError):
             pass
     return "auto"
 
@@ -749,8 +749,8 @@ def _ping_endpoint(base_url: str, api_key: str = None, timeout: float = 1.5) -> 
                     last_error = result.get("error")
                 except Exception as e:
                     last_error = str(e)[:120]
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Ollama probe failed for %s: %s", base, e)
 
     try:
         r = httpx.get(base, headers=headers, timeout=timeout, verify=llm_verify())
@@ -1086,7 +1086,8 @@ def setup_model_routes(model_discovery):
         try:
             from src.auth_helpers import get_current_user as _gcu
             owner = _gcu(request) or ""
-        except Exception:
+        except Exception as e:
+            logger.debug("Could not determine current user for model list: %s", e)
             owner = ""
         # Reject anonymous in configured deployments — no leaking the model
         # list to unauthenticated callers.
@@ -1881,7 +1882,8 @@ def setup_model_routes(model_discovery):
                 body = await request.json()
                 if not isinstance(body, dict):
                     body = {}
-        except Exception:
+        except (ValueError, json.JSONDecodeError) as e:
+            logger.debug("Failed to parse PATCH body for endpoint %s: %s", ep_id, e)
             body = {}
         db = SessionLocal()
         try:

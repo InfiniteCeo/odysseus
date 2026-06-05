@@ -166,8 +166,10 @@ async def maybe_extract_skill(
         try:
             from src.text_helpers import strip_think as _strip_think
             response = _strip_think(response, prose=True, prompt_echo=True)
-        except Exception:
+        except ImportError:
             pass
+        except Exception as e:
+            logger.debug("strip_think failed during skill extraction: %s", e)
 
         # Parse JSON
         text = response.strip()

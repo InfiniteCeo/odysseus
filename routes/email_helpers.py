@@ -250,8 +250,8 @@ def _cleanup_compose_uploads(tokens) -> None:
     for token in tokens:
         try:
             (COMPOSE_UPLOADS_DIR / Path(token).name).unlink(missing_ok=True)
-        except Exception:
-            pass
+        except OSError as e:
+            logger.debug("Failed to clean up compose upload %s: %s", token, e)
 
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -463,18 +463,18 @@ def _init_scheduled_db():
                             )
                 finally:
                     _db.close()
-            except Exception:
-                pass
-    except Exception:
-        pass
+            except Exception as e:
+                logger.warning("Failed to backfill owner on scheduled emails: %s", e)
+    except Exception as e:
+        logger.warning("Scheduled email DB migration failed: %s", e)
     # Lazy migration: add turns_json to email_boundaries for server-side
     # thread parsing cache (talon-style precomputed reply chain).
     try:
         cols = [r[1] for r in conn.execute("PRAGMA table_info(email_boundaries)").fetchall()]
         if "turns_json" not in cols:
             conn.execute("ALTER TABLE email_boundaries ADD COLUMN turns_json TEXT")
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Failed to add turns_json column to email_boundaries: %s", e)
     # Per-sender signature cache. Populated by `learn_sender_signatures`
     # action: the LLM extracts the common trailing block across N emails
     # from each sender; the renderer folds it consistently for every
