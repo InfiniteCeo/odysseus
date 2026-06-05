@@ -88,8 +88,8 @@ def _load_custom_endpoint() -> dict:
         if os.path.exists(_ENDPOINT_FILE):
             data = json.loads(Path(_ENDPOINT_FILE).read_text(encoding="utf-8"))
             return data if isinstance(data, dict) else {}
-    except Exception:
-        pass
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning("Failed to load custom embedding endpoint config: %s", e)
     return {}
 
 
@@ -286,15 +286,15 @@ def setup_embedding_routes():
         try:
             from src.embeddings import reset_http_embed_state
             reset_http_embed_state()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to reset HTTP embed state: %s", e)
 
         # Reset ChromaDB client (collections will be recreated with new embeddings)
         try:
             from src.chroma_client import reset_client
             reset_client()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to reset ChromaDB client: %s", e)
 
         logger.info(f"Custom embedding endpoint set: {url}")
         return {"success": True, "url": url, "model": model}
@@ -316,15 +316,15 @@ def setup_embedding_routes():
         try:
             from src.embeddings import reset_http_embed_state
             reset_http_embed_state()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to reset HTTP embed state on clear: %s", e)
 
         # Reset ChromaDB client
         try:
             from src.chroma_client import reset_client
             reset_client()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to reset ChromaDB client on clear: %s", e)
 
         logger.info("Custom embedding endpoint cleared, reverting to local fastembed")
         return {"success": True}

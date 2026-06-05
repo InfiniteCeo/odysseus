@@ -148,8 +148,10 @@ def setup_gallery_routes() -> APIRouter:
                 with Image.open(BytesIO(content)) as new_im:
                     img.width = new_im.width
                     img.height = new_im.height
-            except Exception:
+            except ImportError:
                 pass
+            except Exception as e:
+                logger.debug("Failed to refresh image dimensions for %s: %s", image_id, e)
             try:
                 db.commit()
             except Exception as e:

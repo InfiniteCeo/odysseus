@@ -65,7 +65,8 @@ def _resolve_hostname_ips(hostname: str) -> list:
     import socket
     try:
         infos = socket.getaddrinfo(hostname, None)
-    except Exception:
+    except (socket.gaierror, OSError) as e:
+        logger.debug("DNS resolution failed for %s: %s", hostname, e)
         return []
     out = []
     for info in infos:
@@ -162,8 +163,8 @@ class WebhookManager:
         if self._api_key_manager:
             try:
                 return self._api_key_manager.decrypt_api_key(encrypted)
-            except Exception:
-                # If decryption fails, assume it's stored in plaintext (legacy)
+            except Exception as e:
+                logger.warning("Webhook secret decryption failed (using as plaintext): %s", e)
                 return encrypted
         return encrypted
 
@@ -228,7 +229,7 @@ class WebhookManager:
             })
             db.commit()
         except Exception as e:
-            logger.warning(f"Webhook delivery failed for {webhook_id}")
+            logger.warning("Webhook delivery failed for %s: %s", webhook_id, e)
             try:
                 db.query(Webhook).filter(Webhook.id == webhook_id).update({
                     "last_triggered_at": _utcnow(),

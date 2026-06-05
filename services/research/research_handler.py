@@ -123,8 +123,8 @@ class ResearchHandler:
                     "query": data.get("query", ""),
                     "started_at": data.get("started_at", 0),
                 }
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError) as e:
+                logger.warning("Failed to read research data for %s: %s", session_id, e)
         return None
 
     def cancel_research(self, session_id: str) -> bool:
@@ -155,8 +155,8 @@ class ResearchHandler:
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 return data.get("result")
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError) as e:
+                logger.warning("Failed to read research result for %s: %s", session_id, e)
         return None
 
     def get_sources(self, session_id: str) -> Optional[list]:
@@ -175,8 +175,8 @@ class ResearchHandler:
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 return data.get("sources")
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError) as e:
+                logger.warning("Failed to read research sources for %s: %s", session_id, e)
         return None
 
     @staticmethod
@@ -200,8 +200,8 @@ class ResearchHandler:
         if path.exists():
             try:
                 path.unlink()
-            except Exception:
-                pass
+            except OSError as e:
+                logger.warning("Failed to delete research file %s: %s", path, e)
 
     def _save_result(self, session_id: str, entry: dict):
         """Persist completed research result to disk."""

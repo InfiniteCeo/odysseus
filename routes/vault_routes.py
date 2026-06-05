@@ -63,8 +63,8 @@ def _load_config() -> dict:
         try:
             data = json.loads(VAULT_FILE.read_text(encoding="utf-8"))
             return data if isinstance(data, dict) else {}
-        except Exception:
-            pass
+        except (OSError, json.JSONDecodeError) as e:
+            logger.warning("Failed to load vault config %s: %s", VAULT_FILE, e)
     return {}
 
 
