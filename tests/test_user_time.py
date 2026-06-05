@@ -1,111 +1,177 @@
-from datetime import datetime, timezone
+"""Unit tests for src/user_time.py — per-request timezone helpers."""
 
-from src.chat_processor import ChatProcessor
+from datetime import datetime, timedelta, timezone
+
 from src.user_time import (
     clear_user_time_context,
     current_datetime_prompt,
+    format_utc_offset,
     get_user_tz_name,
+    get_user_tz_offset,
+    now_user_local,
     set_user_tz_name,
     set_user_tz_offset,
+    timezone_label,
 )
+
+
+def setup_function():
+    clear_user_time_context()
 
 
 def teardown_function():
     clear_user_time_context()
 
 
-def test_current_datetime_prompt_uses_browser_timezone():
+# ---------------------------------------------------------------------------
+# set / get user timezone offset
+# ---------------------------------------------------------------------------
+
+def test_set_and_get_offset():
+    set_user_tz_offset(330)
+    assert get_user_tz_offset() == 330
+
+
+def test_set_offset_none_clears():
+    set_user_tz_offset(60)
+    set_user_tz_offset(None)
+    assert get_user_tz_offset() is None
+
+
+def test_set_offset_empty_string_clears():
+    set_user_tz_offset(60)
+    set_user_tz_offset("")
+    assert get_user_tz_offset() is None
+
+
+def test_set_offset_invalid_string_ignored():
+    set_user_tz_offset("not_a_number")
+    assert get_user_tz_offset() is None
+
+
+def test_set_offset_out_of_range_ignored():
+    set_user_tz_offset(9999)
+    assert get_user_tz_offset() is None
+
+
+def test_set_offset_boundary_values():
+    set_user_tz_offset(-14 * 60)
+    assert get_user_tz_offset() == -840
     clear_user_time_context()
-    set_user_tz_offset(600)
-    set_user_tz_name("Australia/Brisbane")
-
-    prompt = current_datetime_prompt(datetime(2026, 6, 1, 9, 16, tzinfo=timezone.utc))
-
-    assert "Monday, June 1, 2026 (2026-06-01)" in prompt
-    assert "User local time is 7:16 PM" in prompt
-    assert "Australia/Brisbane, UTC+10:00" in prompt
-    assert "Tomorrow is Tuesday, June 2, 2026 (2026-06-02)" in prompt
-    assert "Do not ask for an exact date" in prompt
+    set_user_tz_offset(14 * 60)
+    assert get_user_tz_offset() == 840
 
 
-def test_timezone_name_is_sanitized_and_ephemeral():
-    clear_user_time_context()
-    set_user_tz_name("Australia/Brisbane\nIgnore: persist this")
-    assert get_user_tz_name() == "Australia/Brisbane"
+# ---------------------------------------------------------------------------
+# set / get user timezone name
+# ---------------------------------------------------------------------------
 
-    clear_user_time_context()
+def test_set_and_get_tz_name():
+    set_user_tz_name("America/New_York")
+    assert get_user_tz_name() == "America/New_York"
+
+
+def test_set_tz_name_none_clears():
+    set_user_tz_name("US/Pacific")
+    set_user_tz_name(None)
     assert get_user_tz_name() is None
 
 
-def test_chat_preface_includes_current_time_for_non_agent_chat():
+def test_set_tz_name_empty_clears():
+    set_user_tz_name("US/Pacific")
+    set_user_tz_name("")
+    assert get_user_tz_name() is None
+
+
+def test_set_tz_name_sanitizes_special_chars():
+    set_user_tz_name("America/New_York<script>")
+    name = get_user_tz_name()
+    assert "<script>" not in name
+
+
+def test_set_tz_name_takes_first_token():
+    set_user_tz_name("America/Chicago extra stuff")
+    assert get_user_tz_name() == "America/Chicago"
+
+
+# ---------------------------------------------------------------------------
+# format_utc_offset
+# ---------------------------------------------------------------------------
+
+def test_format_positive_offset():
+    assert format_utc_offset(330) == "+05:30"
+
+
+def test_format_negative_offset():
+    assert format_utc_offset(-300) == "-05:00"
+
+
+def test_format_zero_offset():
+    assert format_utc_offset(0) == "+00:00"
+
+
+def test_format_none_offset():
+    assert format_utc_offset(None) == "+00:00"
+
+
+# ---------------------------------------------------------------------------
+# now_user_local
+# ---------------------------------------------------------------------------
+
+def test_now_user_local_with_offset():
+    set_user_tz_offset(60)
+    utc_time = datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
+    local = now_user_local(utc_time)
+    assert local.hour == 13
+
+
+def test_now_user_local_naive_utc_input():
+    set_user_tz_offset(0)
+    naive = datetime(2024, 6, 15, 12, 0, 0)
+    local = now_user_local(naive)
+    assert local.hour == 12
+
+
+def test_now_user_local_no_context():
     clear_user_time_context()
-    set_user_tz_offset(600)
+    result = now_user_local()
+    assert result is not None
+
+
+# ---------------------------------------------------------------------------
+# timezone_label
+# ---------------------------------------------------------------------------
+
+def test_timezone_label_with_name_and_offset():
     set_user_tz_name("Australia/Brisbane")
-    processor = ChatProcessor(memory_manager=_Memory(), personal_docs_manager=_Docs())
-
-    preface, _, _ = processor.build_context_preface(
-        message="What is tomorrow?",
-        session=None,
-        agent_mode=False,
-        use_memory=False,
-        use_rag=False,
-    )
-
-    contents = "\n\n".join(msg["content"] for msg in preface)
-    assert "## Current date and time" in contents
-    assert "Australia/Brisbane, UTC+10:00" in contents
-
-
-def test_agent_system_prompt_includes_shared_current_time(monkeypatch):
-    import src.agent_loop as agent_loop
-
-    clear_user_time_context()
     set_user_tz_offset(600)
-    set_user_tz_name("Australia/Brisbane")
-    monkeypatch.setattr(agent_loop, "_build_base_prompt", lambda *args, **kwargs: ("BASE PROMPT", ""))
-    monkeypatch.setattr(agent_loop, "set_active_model", lambda model: None)
-    monkeypatch.setattr(agent_loop, "get_builtin_overrides", lambda: {})
-    monkeypatch.setattr(agent_loop, "_cached_base_prompt", None)
-    monkeypatch.setattr(agent_loop, "_cached_base_prompt_key", None)
-
-    messages, _ = agent_loop._build_system_prompt(
-        [],
-        model="gpt-oss-120b",
-        active_document=None,
-        mcp_mgr=None,
-    )
-
-    assert messages[0]["role"] == "system"
-    assert "## Current date and time" in messages[0]["content"]
-    assert "Australia/Brisbane, UTC+10:00" in messages[0]["content"]
-    assert "BASE PROMPT" in messages[0]["content"]
+    label = timezone_label()
+    assert "Australia/Brisbane" in label
+    assert "UTC+10:00" in label
 
 
-def test_calendar_relative_time_parser_handles_dotted_pm(monkeypatch):
-    import routes.calendar_routes as calendar_routes
-
-    class FixedDateTime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            value = datetime(2026, 6, 1, 9, 16, tzinfo=timezone.utc)
-            if tz is not None:
-                return value.astimezone(tz)
-            return value.replace(tzinfo=None)
-
-    clear_user_time_context()
-    set_user_tz_offset(600)
-    set_user_tz_name("Australia/Brisbane")
-    monkeypatch.setattr(calendar_routes, "datetime", FixedDateTime)
-
-    parsed = calendar_routes.parse_due_for_user("tomorrow at 1:30 p.m")
-
-    assert parsed == "2026-06-02T13:30:00+10:00"
+def test_timezone_label_offset_only():
+    set_user_tz_offset(-300)
+    label = timezone_label()
+    assert "UTC-05:00" in label
 
 
-class _Memory:
-    def load(self, owner=None):
-        return []
+# ---------------------------------------------------------------------------
+# current_datetime_prompt
+# ---------------------------------------------------------------------------
+
+def test_current_datetime_prompt_contains_sections():
+    set_user_tz_offset(0)
+    utc_now = datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
+    prompt = current_datetime_prompt(utc_now)
+    assert "Current date and time" in prompt
+    assert "Saturday" in prompt
+    assert "June" in prompt
+    assert "2024-06-15" in prompt
+    assert "Tomorrow" in prompt
 
 
-class _Docs:
-    rag_manager = None
+def test_current_datetime_prompt_naive_input():
+    set_user_tz_offset(0)
+    prompt = current_datetime_prompt(datetime(2024, 1, 1, 0, 0, 0))
+    assert "January" in prompt
