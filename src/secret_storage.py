@@ -42,7 +42,7 @@ def _load_or_create_key() -> bytes:
     # POSIX: lock the key to 0o600. Windows: no-op (the user-profile data dir is
     # already ACL-restricted); safe_chmod swallows both cases.
     safe_chmod(_KEY_PATH, 0o600)
-    logger.info(f"Generated new app key at {_KEY_PATH}")
+    logger.info("Generated new app encryption key")
     return key
 
 

@@ -26,46 +26,63 @@ def check_column_exists(engine, table_name, column_name):
     columns = inspector.get_columns(table_name)
     return any(col['name'] == column_name for col in columns)
 
+_IDENT_RE = __import__("re").compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _quote_ident(name: str) -> str:
+    """Quote a SQLite identifier, rejecting anything that isn't a simple name."""
+    if not _IDENT_RE.match(name):
+        raise ValueError(f"Unsafe SQLite identifier: {name!r}")
+    return f'"{name}"'
+
+
 def add_column_sqlite(db_path, table_name, column_name, column_type, default_value=None):
     """
     Add a column to a SQLite table by creating a new table, copying data, and renaming.
     This is necessary because SQLite has limited ALTER TABLE support.
     """
+    table_q = _quote_ident(table_name)
+    col_q = _quote_ident(column_name)
+    # Allowlist the column type to a few safe SQL tokens.
+    _safe_types = {"TEXT", "INTEGER", "REAL", "BLOB", "BOOLEAN", "DATETIME", "VARCHAR", "STRING"}
+    if column_type.split("(")[0].upper().strip() not in _safe_types:
+        raise ValueError(f"Unsupported column type: {column_type!r}")
+
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
     
     # Get current table info
-    cursor.execute(f"PRAGMA table_info({table_name})")
+    cursor.execute(f"PRAGMA table_info({table_q})")
     columns = cursor.fetchall()
     column_names = [col[1] for col in columns]
     
     # Create new table with additional column
-    new_table_name = f"{table_name}_new"
+    new_table_q = _quote_ident(f"{table_name}_new")
     
     # Build new column list
     new_columns = []
     for col in columns:
-        new_columns.append(f"{col[1]} {col[2]}")
+        new_columns.append(f"{_quote_ident(col[1])} {col[2]}")
     
     # Add the new column
-    new_column_def = f"{column_name} {column_type}"
+    new_column_def = f"{col_q} {column_type}"
     if default_value is not None:
         new_column_def += f" DEFAULT {default_value}"
     new_columns.append(new_column_def)
     
     # Create new table
     columns_sql = ", ".join(new_columns)
-    create_sql = f"CREATE TABLE {new_table_name} ({columns_sql})"
+    create_sql = f"CREATE TABLE {new_table_q} ({columns_sql})"
     cursor.execute(create_sql)
     
     # Copy data from old table to new table
-    column_names_str = ", ".join(column_names)
-    insert_sql = f"INSERT INTO {new_table_name} ({column_names_str}) SELECT {column_names_str} FROM {table_name}"
+    column_names_quoted = ", ".join(_quote_ident(c) for c in column_names)
+    insert_sql = f"INSERT INTO {new_table_q} ({column_names_quoted}) SELECT {column_names_quoted} FROM {table_q}"
     cursor.execute(insert_sql)
     
     # Drop old table and rename new table
-    cursor.execute(f"DROP TABLE {table_name}")
-    cursor.execute(f"ALTER TABLE {new_table_name} RENAME TO {table_name}")
+    cursor.execute(f"DROP TABLE {table_q}")
+    cursor.execute(f"ALTER TABLE {new_table_q} RENAME TO {table_q}")
     
     conn.commit()
     conn.close()

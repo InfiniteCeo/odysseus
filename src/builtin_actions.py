@@ -303,7 +303,13 @@ async def _run_subprocess(argv, *, shell: bool = False, timeout: int = 120, labe
 
 
 async def action_ssh_command(owner: str, command: str = "", host: str = "localhost", **kwargs) -> Tuple[str, bool]:
-    """Run a shell command locally or on a remote host via SSH."""
+    """Run a shell command locally or on a remote host via SSH.
+
+    Defence-in-depth: only admin-created tasks should invoke this action.
+    The ``owner`` parameter is validated but is **not** an authorization
+    gate by itself — callers must ensure the request has already been
+    admin-authorized before reaching this function.
+    """
     if not command:
         return "No command specified", False
     if host in ("localhost", "127.0.0.1", "local"):
@@ -314,12 +320,16 @@ async def action_ssh_command(owner: str, command: str = "", host: str = "localho
             return await _run_subprocess(command, shell=True, timeout=120, label="Command")
         return await _run_subprocess(["bash", "-c", command], timeout=120, label="Command")
     return await _run_subprocess(
-        ["ssh", "-o", "ConnectTimeout=10", host, command], timeout=120, label="Command",
+        ["ssh", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", host, command],
+        timeout=120, label="Command",
     )
 
 
 async def action_run_script(owner: str, script: str = "", host: str = "", **kwargs) -> Tuple[str, bool]:
-    """Run a script locally, or via SSH when a host is configured."""
+    """Run a script locally, or via SSH when a host is configured.
+
+    Defence-in-depth: only admin-created tasks should invoke this action.
+    """
     if not script:
         return "No script specified", False
     target_host = (host or os.getenv("ODYSSEUS_SCRIPT_HOST", "localhost")).strip()
@@ -327,11 +337,17 @@ async def action_run_script(owner: str, script: str = "", host: str = "", **kwar
         if IS_WINDOWS and find_bash():
             return await _run_subprocess([find_bash(), "-c", script], timeout=300, label="Script")
         return await _run_subprocess(script, shell=True, timeout=300, label="Script")
-    return await _run_subprocess(["ssh", target_host, script], timeout=300, label="Script")
+    return await _run_subprocess(
+        ["ssh", "-o", "StrictHostKeyChecking=accept-new", target_host, script],
+        timeout=300, label="Script",
+    )
 
 
 async def action_run_local(owner: str, script: str = "", **kwargs) -> Tuple[str, bool]:
-    """Run a script locally (no SSH)."""
+    """Run a script locally (no SSH).
+
+    Defence-in-depth: only admin-created tasks should invoke this action.
+    """
     if not script:
         return "No script specified", False
     if IS_WINDOWS and find_bash():

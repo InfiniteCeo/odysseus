@@ -115,12 +115,15 @@ def setup_webhook_routes(
             raise HTTPException(400, str(e))
 
         secret_val = secret.strip()[:MAX_SECRET_LEN] or None
-        # Encrypt the secret at rest using the same Fernet key as API keys
+        # Encrypt the secret at rest using the same Fernet key as API keys.
+        # If encryption is unavailable, use the app-level Fernet encryption
+        # rather than storing plaintext.
         encrypted_secret = None
         if secret_val and api_key_manager:
             encrypted_secret = api_key_manager.encrypt_api_key(secret_val)
         elif secret_val:
-            encrypted_secret = secret_val  # Fallback if no encryption available
+            from src.secret_storage import encrypt as _encrypt_secret
+            encrypted_secret = _encrypt_secret(secret_val)
 
         webhook_id = str(uuid.uuid4())[:8]
         db = SessionLocal()
