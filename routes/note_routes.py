@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from core.database import SessionLocal, Note
 from src.auth_helpers import get_current_user
 from sqlalchemy.orm.attributes import flag_modified
+from core.shared_utils import safe_json_parse, isoformat_or_none
 
 logger = logging.getLogger(__name__)
 
@@ -57,19 +58,8 @@ class NoteUpdate(BaseModel):
 # ---------------------------------------------------------------------------
 
 def _note_to_dict(note: Note) -> Dict[str, Any]:
-    items = None
-    if note.items:
-        try:
-            items = json.loads(note.items)
-        except (json.JSONDecodeError, TypeError):
-            items = None
-    ai_cls = None
-    raw_ai = getattr(note, "ai_classification", None)
-    if raw_ai:
-        try:
-            ai_cls = json.loads(raw_ai)
-        except (json.JSONDecodeError, TypeError):
-            ai_cls = None
+    items = safe_json_parse(note.items) if note.items else None
+    ai_cls = safe_json_parse(getattr(note, "ai_classification", None))
     return {
         "id": note.id,
         "owner": note.owner,
@@ -90,8 +80,8 @@ def _note_to_dict(note: Note) -> Dict[str, Any]:
         "ai_classification": ai_cls,
         "ai_content_hash": getattr(note, "ai_content_hash", None),
         "agent_session_id": getattr(note, "agent_session_id", None),
-        "created_at": note.created_at.isoformat() if note.created_at else None,
-        "updated_at": note.updated_at.isoformat() if note.updated_at else None,
+        "created_at": isoformat_or_none(note.created_at),
+        "updated_at": isoformat_or_none(note.updated_at),
     }
 
 

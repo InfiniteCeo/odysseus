@@ -13,6 +13,7 @@ from core.database import SessionLocal, Webhook, ModelEndpoint
 from src.auth_helpers import owner_filter
 from src.url_security import validate_public_http_url
 from src.webhook_manager import WebhookManager, validate_webhook_url, validate_events
+from core.shared_utils import isoformat_or_none, db_session
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +73,7 @@ def setup_webhook_routes(
     @router.get("/webhooks")
     def list_webhooks(request: Request):
         _require_admin(request)
-        db = SessionLocal()
-        try:
+        with db_session() as db:
             hooks = db.query(Webhook).all()
             return [
                 {
@@ -83,15 +83,13 @@ def setup_webhook_routes(
                     "has_secret": bool(w.secret),
                     "events": w.events.split(",") if w.events else [],
                     "is_active": w.is_active,
-                    "last_triggered_at": w.last_triggered_at.isoformat() if w.last_triggered_at else None,
+                    "last_triggered_at": isoformat_or_none(w.last_triggered_at),
                     "last_status_code": w.last_status_code,
                     "last_error": w.last_error,
-                    "created_at": w.created_at.isoformat() if w.created_at else None,
+                    "created_at": isoformat_or_none(w.created_at),
                 }
                 for w in hooks
             ]
-        finally:
-            db.close()
 
     @router.post("/webhooks")
     def create_webhook(

@@ -12,13 +12,12 @@ from core.models import ChatMessage
 from src.request_models import SessionResponse
 from core.database import Session as DbSession, SessionLocal, Document, GalleryImage
 from src.auth_helpers import get_current_user, effective_user
+from core.shared_utils import sanitize_filename
 
 
 def _sanitize_export_filename(name: str) -> str:
     """Return a conservative filename safe for Content-Disposition."""
-    name = name if isinstance(name, str) else ""
-    name = re.sub(r"[^A-Za-z0-9._-]", "_", name)
-    return name[:128]
+    return sanitize_filename(name if isinstance(name, str) else "", fallback="export")
 
 
 # Blind-compare helper sessions are created with this name prefix. Their real

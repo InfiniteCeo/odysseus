@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from core.middleware import require_admin
 from core.platform_compat import IS_WINDOWS, safe_chmod, which_tool
+from core.shared_utils import load_json_file, save_json_file
 
 logger = logging.getLogger(__name__)
 
@@ -59,18 +60,12 @@ def _find_bw() -> str:
 
 
 def _load_config() -> dict:
-    if VAULT_FILE.exists():
-        try:
-            data = json.loads(VAULT_FILE.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
-        except Exception:
-            pass
-    return {}
+    data = load_json_file(VAULT_FILE, default={})
+    return data if isinstance(data, dict) else {}
 
 
 def _save_config(cfg: dict):
-    VAULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    VAULT_FILE.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    save_json_file(VAULT_FILE, cfg)
     # POSIX: restrict the BW_SESSION store to 0o600. Windows: no-op (profile dir
     # is ACL-restricted already).
     safe_chmod(str(VAULT_FILE), 0o600)

@@ -18,6 +18,7 @@ from src.upload_limits import read_upload_limited
 from routes.gallery_helpers import (
     GalleryPatch, _extract_exif, _image_to_dict, _owner_filter, _human_size,
 )
+from core.shared_utils import sanitize_filename
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +28,9 @@ GALLERY_TRANSFORM_UPLOAD_MAX_BYTES = int(os.getenv("ODYSSEUS_GALLERY_TRANSFORM_U
 
 def _sanitize_gallery_filename(filename: str) -> str:
     """Return a local filename safe to join under generated_images."""
-    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", Path(filename or "").name)[:128]
-    if not safe_name or safe_name in {".", ".."}:
-        safe_name = uuid.uuid4().hex[:12]
-    return safe_name
+    return sanitize_filename(
+        Path(filename or "").name, fallback=uuid.uuid4().hex[:12]
+    )
 
 def setup_gallery_routes() -> APIRouter:
     router = APIRouter(tags=["gallery"])

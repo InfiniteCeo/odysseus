@@ -14,6 +14,7 @@ from core.database import SessionLocal, ScheduledTask, TaskRun
 from src.auth_helpers import get_current_user
 from src.task_scheduler import compute_next_run, HOUSEKEEPING_DEFAULTS
 from routes.prefs_routes import _load_for_user, _save_for_user
+from core.shared_utils import isoformat_z
 
 logger = logging.getLogger(__name__)
 
@@ -76,14 +77,14 @@ def _task_to_dict(t: ScheduledTask, include_last_run_result: bool = False) -> di
         "schedule": t.schedule,
         "scheduled_time": t.scheduled_time,
         "scheduled_day": t.scheduled_day,
-        "scheduled_date": t.scheduled_date.isoformat() + "Z" if t.scheduled_date else None,
+        "scheduled_date": isoformat_z(t.scheduled_date),
         "cron_expression": t.cron_expression,
         "trigger_type": t.trigger_type or "schedule",
         "trigger_event": t.trigger_event,
         "trigger_count": t.trigger_count,
         "trigger_counter": t.trigger_counter or 0,
-        "next_run": t.next_run.isoformat() + "Z" if t.next_run else None,
-        "last_run": t.last_run.isoformat() + "Z" if t.last_run else None,
+        "next_run": isoformat_z(t.next_run),
+        "last_run": isoformat_z(t.last_run),
         "status": t.status,
         "output_target": t.output_target,
         "session_id": t.session_id,
@@ -94,8 +95,8 @@ def _task_to_dict(t: ScheduledTask, include_last_run_result: bool = False) -> di
         "then_task_id": t.then_task_id,
         "notifications_enabled": bool(getattr(t, "notifications_enabled", True)),
         "webhook_token": t.webhook_token if (t.trigger_type or "schedule") == "webhook" else None,
-        "created_at": t.created_at.isoformat() + "Z" if t.created_at else None,
-        "updated_at": t.updated_at.isoformat() + "Z" if t.updated_at else None,
+        "created_at": isoformat_z(t.created_at),
+        "updated_at": isoformat_z(t.updated_at),
     }
     # Built-in housekeeping tasks (identified by their action) are flagged so
     # the UI can mark them and offer "revert to default" once altered.

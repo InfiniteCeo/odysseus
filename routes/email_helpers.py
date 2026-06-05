@@ -18,7 +18,6 @@ import smtplib
 import email as email_mod
 import email.header
 import email.utils
-import json
 import re
 import html
 import logging
@@ -34,6 +33,7 @@ from typing import Optional, List
 
 from src.auth_helpers import _auth_disabled, get_current_user
 from src.secret_storage import decrypt as _decrypt
+from core.shared_utils import load_json_file, save_json_file
 
 logger = logging.getLogger(__name__)
 
@@ -272,7 +272,8 @@ def attachment_extract_dir(folder: str, uid: str) -> Path:
     `folder` and `uid` are user-controlled (query/path params). Flatten them to
     a single safe path segment so a value like folder='../../tmp' can't escape
     ATTACHMENTS_DIR, then assert containment as belt-and-suspenders."""
-    key = re.sub(r"[^A-Za-z0-9._-]", "_", f"{folder}_{uid}") or "_"
+    from core.shared_utils import sanitize_filename
+    key = sanitize_filename(f"{folder}_{uid}", fallback="_")
     target = (ATTACHMENTS_DIR / key).resolve()
     base = ATTACHMENTS_DIR.resolve()
     if target != base and base not in target.parents:
@@ -497,14 +498,11 @@ _init_scheduled_db()
 
 
 def _load_settings():
-    if SETTINGS_FILE.exists():
-        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-    return {}
+    return load_json_file(SETTINGS_FILE, default={}) or {}
 
 
 def _save_settings(settings):
-    from core.atomic_io import atomic_write_json
-    atomic_write_json(str(SETTINGS_FILE), settings, indent=2)
+    save_json_file(SETTINGS_FILE, settings)
 
 
 def _get_email_config(account_id: str | None = None, owner: str = "") -> dict:
